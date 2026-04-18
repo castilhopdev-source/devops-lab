@@ -1,0 +1,57 @@
+# Versão da sintaxe do Compose
+services:
+
+  # ================================
+  # SERVIÇO 1 — Nossa aplicação
+  # ================================
+  app:
+    build: . # builda usando o Dockerfile da pasta atual
+    container_name: devops-lab-app
+    ports:
+      - "8000:8000" # host:container
+    environment:
+      - ENVIRONMENT=docker-compose
+      - DATABASE_URL=postgresql://devops:senha123@db:5432/devopslab
+    depends_on:
+      db:
+        condition: service_healthy # só sobe depois que o banco estiver pronto
+    networks:
+      - devops-network
+
+  # ================================
+  # SERVIÇO 2 — Banco de dados
+  # ================================
+  db:
+    image: postgres:15 # usa imagem pronta, sem Dockerfile
+    container_name: devops-lab-db
+    environment:
+      - POSTGRES_USER=devops
+      - POSTGRES_PASSWORD=senha123
+      - POSTGRES_DB=devopslab
+    ports:
+      - "5432:5432" # expõe pra você conectar via DBeaver/psql
+    volumes:
+      - postgres_data:/var/lib/postgresql/data # persiste os dados
+    healthcheck:
+      # como saber se o banco está pronto?
+      test: [ "CMD-SHELL", "pg_isready -U devops -d devopslab" ]
+      interval: 5s # testa a cada 5 segundos
+      timeout: 5s # timeout de cada teste
+      retries: 5 # tenta 5 vezes antes de desistir
+    networks:
+      - devops-network
+
+# ================================
+# VOLUMES — dados persistentes
+# ================================
+volumes:
+  postgres_data:
+    # mesmo que o container morra, dados sobrevivem
+
+    # ================================
+    # NETWORKS — rede interna
+    # ================================
+networks:
+  devops-network:
+    # os containers se falam pelo nome do serviço
+    driver: bridge
